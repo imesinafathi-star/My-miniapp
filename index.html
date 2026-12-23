@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' https://telegram.org; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none';" />
+  <title>سامانه سفارش و صدور فاکتور</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: var(--tg-theme-bg-color, #0B0F17);
+      --surface: var(--tg-theme-secondary-bg-color, #131926);
+      --surface-elevated: #1A2234;
+      --text: var(--tg-theme-text-color, #F8FAFC);
+      --muted: var(--tg-theme-hint-color, #94A3B8);
+      --border: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.18);
+      --accent: var(--tg-theme-button-color, #3B82F6);
+      --accent-text: var(--tg-theme-button-text-color, #FFFFFF);
+      --success: #34D399;
+      --danger: #F87171;
+      --danger-soft: rgba(248, 113, 113, 0.14);
+      --warning: #FBBF24;
+      --radius-lg: 18px;
+      --radius-md: 12px;
+      --radius-sm: 9px;
+      --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: var(--tg-theme-bg-color, #F8FAFC);
+        --surface: var(--tg-theme-secondary-bg-color, #FFFFFF);
+        --surface-elevated: #F1F5F9;
+        --text: var(--tg-theme-text-color, #0F172A);
+        --muted: var(--tg-theme-hint-color, #64748B);
+        --border: rgba(15, 23, 42, 0.09);
+        --border-strong: rgba(15, 23, 42, 0.18);
+        --accent: var(--tg-theme-button-color, #2563EB);
+        --success: #059669;
+        --danger: #DC2626;
+        --danger-soft: rgba(220, 38, 38, 0.1);
+        --warning: #D97706;
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html {
+      font-family: 'Vazirmatn', system-ui, -apple-system, Tahoma, sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      text-size-adjust: 100%;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background-color: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      padding: 16px 16px calc(104px + env(safe-area-inset-bottom));
+    }
+
+    .app-shell {
+      max-width: 520px;
+      margin-inline: auto;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+      direction: ltr;
+      unicode-bidi: isolate;
+    }
+
+    .top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .title-group { min-width: 0; }
+
+    .top-bar h1 {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      overflow-wrap: anywhere;
+    }
+
+    .subtitle {
+      margin: 2px 0 0;
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .date-pill {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .segmented {
+      position: relative;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      padding: 4px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      margin-bottom: 16px;
+    }
+
+    .segmented-thumb {
+      position: absolute;
+      top: 4px;
+      bottom: 4px;
+      inset-inline-start: 4px;
+      width: calc(50% - 4px);
+      border-radius: 10px;
+      background: var(--accent);
+      transform: translateX(0);
+      transition: transform 220ms var(--ease-out);
+      will-change: transform;
+      pointer-events: none;
+    }
+
+    .segmented[data-active="customer"] .segmented-thumb {
+      transform: translateX(-100%);
+    }
+
+    .segmented button {
+      position: relative;
+      z-index: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 40px;
+      padding: 8px 10px;
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: color 180ms var(--ease-out);
+    }
+
+    .segmented button[aria-selected="true"] { color: var(--accent-text); }
+
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .section-meta { font-size: 12px; color: var(--muted); }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    @media (max-width: 374px) {
+      .field-grid { grid-template-columns: 1fr; }
+    }
+
+    .field { margin-bottom: 12px; }
+    .field:last-child { margin-bottom: 0; }
+
+    .field label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 5px;
+    }
+
+    .input {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-strong);
+      background: var(--bg);
+      color: var(--text);
+      font-family: inherit;
+      font-size: 16px;
+      line-height: 1.4;
+      outline: none;
+      transition: border-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+    }
+
+    textarea.input { min-height: 76px; resize: vertical; }
+
+    .input:focus-visible {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.22);
+    }
+
+    .input[aria-invalid="true"] {
+      border-color: var(--danger);
+      box-shadow: 0 0 0 3px var(--danger-soft);
+    }
+
+    .field-error { margin: 4px 0 0; font-size: 12px; color: var(--danger); min-height: 0; }
+
+    .ledger-list { display: flex; flex-direction: column; }
+
+    .ledger-row {
+      padding: 12px 0;
+      border-top: 1px solid var(--border);
+      animation: rowEnter 180ms var(--ease-out) both;
+    }
+
+    .ledger-row:first-child { padding-top: 0; border-top: none; }
+
+    .ledger-row.is-leaving {
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 140ms var(--ease-out), transform 140ms var(--ease-out);
+    }
+
+    @keyframes rowEnter {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .row-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .row-index { font-size: 12px; font-weight: 700; color: var(--muted); }
+
+    .row-subtotal {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--success);
+      margin-inline-start: auto;
+    }
+
+    .icon-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 36px;
+      min-height: 36px;
+      padding: 6px;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      background: transparent;
+      color: var(--muted);
+      cursor: pointer;
+      transition: transform 100ms var(--ease-out), color 150ms, border-color 150ms, background-color 150ms;
+    }
+
+    .icon-btn.danger {
+      color: var(--danger);
+      border-color: transparent;
+      background: var(--danger-soft);
+    }
+
+    .icon-btn:active { transform: scale(0.94); }
+
+    .stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: var(--bg);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      padding: 3px;
+      min-height: 44px;
+    }
+
+    .stepper button {
+      min-width: 36px;
+      min-height: 36px;
+      border: none;
+      border-radius: 8px;
+      background: var(--surface);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: transform 100ms var(--ease-out), background-color 150ms;
+    }
+
+    .stepper button:active { transform: scale(0.92); }
+
+    .stepper input {
+      width: 44px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      text-align: center;
+      font-family: inherit;
+      font-size: 16px;
+      font-weight: 700;
+      outline: none;
+    }
+
+    .catalog-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 0;
+      border-top: 1px solid var(--border);
+    }
+
+    .catalog-row:first-child { padding-top: 0; border-top: none; }
+    .catalog-info { min-width: 0; flex: 1; }
+    .catalog-title { font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+    .catalog-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .catalog-price { font-size: 13px; font-weight: 700; color: var(--success); margin-top: 4px; }
+
+    .btn-ghost {
+      width: 100%;
+      min-height: 44px;
+      margin-top: 10px;
+      padding: 10px 14px;
+      border-radius: var(--radius-md);
+      border: 1px dashed var(--border-strong);
+      background: transparent;
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: transform 100ms var(--ease-out), border-color 150ms, background-color 150ms;
+    }
+
+    .btn-ghost:active { transform: scale(0.98); }
+
+    .btn-add-sm {
+      flex-shrink: 0;
+      min-height: 40px;
+      padding: 8px 14px;
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-md);
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      cursor: pointer;
+      transition: transform 100ms var(--ease-out), background-color 150ms;
+    }
+
+    .btn-add-sm:active { transform: scale(0.96); }
+
+    .summary-table {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-top: 12px;
+      margin-top: 12px;
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    .summary-line {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: 12px;
+      color: var(--muted);
+    }
+
+    .summary-line strong { color: var(--text); flex-shrink: 0; }
+
+    .alert-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      padding: 11px 12px;
+      border-radius: var(--radius-md);
+      background: var(--danger-soft);
+      border: 1px solid rgba(248, 113, 113, 0.3);
+      color: var(--danger);
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+
+    .empty-state {
+      padding: 20px 12px;
+      text-align: center;
+      color: var(--muted);
+      font-size: 13px;
+      border: 1px dashed var(--border);
+      border-radius: var(--radius-md);
+    }
+
+    .sticky-bar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 20;
+      background: var(--surface);
+      border-top: 1px solid var(--border-strong);
+      padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    }
+
+    .sticky-inner {
+      max-width: 520px;
+      margin-inline: auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .sticky-total { min-width: 0; display: flex; flex-direction: column; }
+    .sticky-label { font-size: 11px; color: var(--muted); }
+
+    .sticky-amount {
+      font-size: 16px;
+      font-weight: 800;
+      color: var(--success);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .btn-primary {
+      flex-shrink: 0;
+      min-height: 46px;
+      padding: 10px 18px;
+      border: none;
+      border-radius: var(--radius-md);
+      background: var(--accent);
+      color: var(--accent-text);
+      font: inherit;
+      font-size: 14px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      cursor: pointer;
+      transition: transform 100ms var(--ease-out), opacity 150ms;
+    }
+
+    .btn-primary:active:not(:disabled) { transform: scale(0.97); }
+    .btn-primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+    .byte-warn { font-size: 11px; color: var(--warning); margin-top: 6px; text-align: center; }
+    .hidden { display: none !important; }
+
+    @media (hover: hover) {
+      .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+      .btn-add-sm:hover { border-color: var(--accent); }
+      .btn-primary:hover:not(:disabled) { opacity: 0.92; }
+      .icon-btn:hover { border-color: var(--border-strong); color: var(--text); }
+      .icon-btn.danger:hover { background: rgba(248, 113, 113, 0.22); }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="top-bar">
+      <div class="title-group">
+        <h1 id="pageTitle">پنل ثبت سفارش</h1>
+        <p class="subtitle" id="pageSubtitle">انتخاب اقلام و ثبت مستقیم در چت</p>
+      </div>
+      <div class="date-pill" aria-label="تاریخ امروز">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span id="shamsiDate" class="num"></span>
+      </div>
+    </header>
+
+    <div id="roleSwitch" class="segmented hidden" role="tablist" aria-label="تغییر نمای پنل" data-active="admin">
+      <div class="segmented-thumb" aria-hidden="true"></div>
+      <button type="button" role="tab" id="tabAdmin" aria-selected="true" aria-controls="adminPanel">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+        صدور فاکتور
+      </button>
+      <button type="button" role="tab" id="tabCustomer" aria-selected="false" aria-controls="customerPanel">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>
+        نمای مشتری
+      </button>
+    </div>
+
+    <div id="globalError" class="alert-banner hidden" role="alert" aria-live="assertive">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex-shrink:0;margin-top:2px;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+      <span id="globalErrorText"></span>
+    </div>
+
+    <section id="adminPanel" class="hidden" aria-labelledby="tabAdmin">
+      <div class="section">
+        <div class="section-head">
+          <h2>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+            اطلاعات خریدار
+          </h2>
+          <span class="section-meta">تایید هویت سمت سرور</span>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="invUid">آیدی عددی مشتری *</label>
+            <input id="invUid" class="input num" type="text" inputmode="numeric" autocomplete="off" placeholder="مثلاً 123456789" aria-describedby="invUidErr" />
+            <p id="invUidErr" class="field-error" role="alert"></p>
+          </div>
+          <div class="field">
+            <label for="invName">نام مشتری</label>
+            <input id="invName" class="input" type="text" maxlength="80" placeholder="نام و نام خانوادگی" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="invNum">شماره فاکتور (اختیاری — خالی بماند خودکار تولید می‌شود)</label>
+          <input id="invNum" class="input num" type="text" maxlength="20" placeholder="مثلاً 1045" />
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <h2>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+            اقلام فاکتور
+          </h2>
+          <span class="section-meta" id="invItemsCount">۱ ردیف</span>
+        </div>
+
+        <div id="invItemsList" class="ledger-list"></div>
+
+        <button type="button" id="addInvRowBtn" class="btn-ghost">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          افزودن ردیف کالا
+        </button>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <h2>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="5" x2="5" y2="19"/><circle cx="6.5" cy="6.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+            تسویه و توضیحات
+          </h2>
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="invDisc">تخفیف (تومان)</label>
+            <input id="invDisc" class="input num" type="text" inputmode="numeric" value="0" />
+          </div>
+          <div class="field">
+            <label for="invShip">هزینه ارسال (تومان)</label>
+            <input id="invShip" class="input num" type="text" inputmode="numeric" value="0" />
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="invNote">توضیحات یا شماره کارت (اختیاری)</label>
+          <textarea id="invNote" class="input" maxlength="400" placeholder="مثلاً: لطفاً پس از واریز، رسید را ارسال کنید."></textarea>
+        </div>
+
+        <div class="summary-table" aria-live="polite">
+          <div class="summary-line"><span>جمع اقلام</span><strong id="sumSubtotal" class="num">۰ تومان</strong></div>
+          <div class="summary-line"><span>تخفیف</span><strong id="sumDisc" class="num">۰ تومان</strong></div>
+          <div class="summary-line"><span>هزینه ارسال</span><strong id="sumShip" class="num">۰ تومان</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="customerPanel" class="hidden" aria-labelledby="tabCustomer">
+      <div class="section">
+        <div class="section-head">
+          <h2>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+            کاتالوگ محصولات
+          </h2>
+          <span class="section-meta">قیمت‌های مصوب</span>
+        </div>
+        <div id="catalogContainer" class="ledger-list"></div>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <h2>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+            درخواست اختصاصی
+          </h2>
+          <span class="section-meta">قیمت‌گذاری توسط فروشنده</span>
+        </div>
+        <div id="customOrderList" class="ledger-list"></div>
+        <button type="button" id="addCustomOrderBtn" class="btn-ghost">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+          افزودن سفارش با ابعاد یا مدل دلخواه
+        </button>
+      </div>
+
+      <div class="section">
+        <div class="section-head">
+          <h2>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+            مشخصات تحویل
+          </h2>
+        </div>
+
+        <div class="field">
+          <label for="custContact">نام و شماره تماس *</label>
+          <input id="custContact" class="input" type="text" maxlength="100" placeholder="مثلاً: رضا احمدی — 09123456789" aria-describedby="custContactErr" />
+          <p id="custContactErr" class="field-error" role="alert"></p>
+        </div>
+
+        <div class="field">
+          <label for="custNote">توضیحات (رنگ، سایز، آدرس ارسال)</label>
+          <textarea id="custNote" class="input" maxlength="400" placeholder="جزئیات سفارش خود را بنویسید..."></textarea>
+        </div>
+      </div>
+    </section>
+
+    <p id="byteWarn" class="byte-warn hidden" role="status"></p>
+  </main>
+
+  <footer class="sticky-bar">
+    <div class="sticky-inner">
+      <div class="sticky-total">
+        <span class="sticky-label" id="stickyLabel">مبلغ قابل پرداخت</span>
+        <span class="sticky-amount num" id="stickyAmount">۰ تومان</span>
+      </div>
+      <button type="button" id="primaryActionBtn" class="btn-primary">
+        <span id="primaryBtnText">ثبت نهایی سفارش</span>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+      </button>
+    </div>
+  </footer>
+
+  <template id="tpl-trash"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg></template>
+  <template id="tpl-plus"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg></template>
+  <template id="tpl-minus"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/></svg></template>
+
+  <script>
+    (() => {
+      'use strict';
+
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      if (tg) {
+        tg.ready();
+        tg.expand();
+      }
+
+      const haptic = (type = 'light') => {
+        try {
+          if (!tg || !tg.HapticFeedback) return;
+          if (type === 'error' || type === 'success') tg.HapticFeedback.notificationOccurred(type);
+          else tg.HapticFeedback.impactOccurred(type);
+        } catch (_) {}
+      };
+
+      // کاتالوگ ثابت (شناسه id و قیمت باید با CATALOG_PRICES در bot.py یکسان باشد)
+      const CATALOG = Object.freeze([
+        { id: 'p1', title: 'محصول استاندارد — سایز متوسط', meta: 'تحویل سریع، کیفیت ممتاز', price: 250000 },
+        { id: 'p2', title: 'محصول استاندارد — سایز بزرگ', meta: 'مناسب سفارش‌های حرفه‌ای', price: 420000 },
+        { id: 'p3', title: 'پکیج کامل اقتصادی', meta: 'شامل بسته‌بندی اختصاصی', price: 680000 }
+      ]);
+
+      const MAX_BYTES = 4096;
+      const MAX_ITEMS = 25;
+
+      const todayShamsi = new Intl.DateTimeFormat('fa-IR', {
+        year: 'numeric', month: '2-digit', day: '2-digit'
+      }).format(new Date());
+      document.getElementById('shamsiDate').textContent = todayShamsi;
+
+      const parseIntSafe = (val, max = 999999999) => {
+        const normalized = String(val || '')
+          .replace(/[۰-۹]/g, d => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+          .replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+          .replace(/[^\d]/g, '');
+        if (!normalized) return 0;
+        const n = parseInt(normalized, 10);
+        return Number.isFinite(n) ? Math.min(Math.max(n, 0), max) : 0;
+      };
+
+      const formatToman = (num) => `${Number(num || 0).toLocaleString('fa-IR')} تومان`;
+      const cloneTpl = (id) => document.getElementById(id).content.cloneNode(true);
+
+      const params = new URLSearchParams(window.location.search);
+      const initialRole = params.get('role') === 'admin' ? 'admin' : 'customer';
+      let currentView = initialRole;
+      let invoiceRows = [];
+      let catalogCart = new Map();
+      let customItems = [];
+
+      const el = {
+        pageTitle: document.getElementById('pageTitle'),
+        pageSubtitle: document.getElementById('pageSubtitle'),
+        roleSwitch: document.getElementById('roleSwitch'),
+        tabAdmin: document.getElementById('tabAdmin'),
+        tabCustomer: document.getElementById('tabCustomer'),
+        adminPanel: document.getElementById('adminPanel'),
+        customerPanel: document.getElementById('customerPanel'),
+        globalError: document.getElementById('globalError'),
+        globalErrorText: document.getElementById('globalErrorText'),
+        invUid: document.getElementById('invUid'),
+        invUidErr: document.getElementById('invUidErr'),
+        invName: document.getElementById('invName'),
+        invNum: document.getElementById('invNum'),
+        invItemsList: document.getElementById('invItemsList'),
+        invItemsCount: document.getElementById('invItemsCount'),
+        invDisc: document.getElementById('invDisc'),
+        invShip: document.getElementById('invShip'),
+        invNote: document.getElementById('invNote'),
+        sumSubtotal: document.getElementById('sumSubtotal'),
+        sumDisc: document.getElementById('sumDisc'),
+        sumShip: document.getElementById('sumShip'),
+        catalogContainer: document.getElementById('catalogContainer'),
+        customOrderList: document.getElementById('customOrderList'),
+        custContact: document.getElementById('custContact'),
+        custContactErr: document.getElementById('custContactErr'),
+        custNote: document.getElementById('custNote'),
+        stickyLabel: document.getElementById('stickyLabel'),
+        stickyAmount: document.getElementById('stickyAmount'),
+        primaryBtn: document.getElementById('primaryActionBtn'),
+        primaryBtnText: document.getElementById('primaryBtnText'),
+        byteWarn: document.getElementById('byteWarn')
+      };
+
+      const showError = (msg) => {
+        if (!msg) {
+          el.globalError.classList.add('hidden');
+          el.globalErrorText.textContent = '';
+          return;
+        }
+        el.globalErrorText.textContent = msg;
+        el.globalError.classList.remove('hidden');
+        haptic('error');
+        el.globalError.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      };
+
+      const setFieldError = (input, errEl, msg) => {
+        errEl.textContent = msg || '';
+        input.setAttribute('aria-invalid', msg ? 'true' : 'false');
+      };
+
+      const buildStepper = (initialVal, minVal, onChange) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'stepper';
+
+        const btnMinus = document.createElement('button');
+        btnMinus.type = 'button';
+        btnMinus.setAttribute('aria-label', 'کاهش تعداد');
+        btnMinus.appendChild(cloneTpl('tpl-minus'));
+
+        const input = document.createElement('input');
+        input.type = 'text';
+        input.inputMode = 'numeric';
+        input.className = 'num';
+        input.value = String(initialVal);
+        input.setAttribute('aria-label', 'تعداد');
+
+        const btnPlus = document.createElement('button');
+        btnPlus.type = 'button';
+        btnPlus.setAttribute('aria-label', 'افزایش تعداد');
+        btnPlus.appendChild(cloneTpl('tpl-plus'));
+
+        const commit = (next) => {
+          const clamped = Math.max(minVal, Math.min(9999, next));
+          input.value = String(clamped);
+          onChange(clamped);
+        };
+
+        btnMinus.addEventListener('click', () => { haptic('light'); commit(parseIntSafe(input.value, 9999) - 1); });
+        btnPlus.addEventListener('click', () => { haptic('light'); commit(parseIntSafe(input.value, 9999) + 1); });
+        input.addEventListener('input', () => {
+          const v = parseIntSafe(input.value, 9999);
+          onChange(Math.max(minVal, v));
+        });
+        input.addEventListener('blur', () => commit(parseIntSafe(input.value, 9999)));
+
+        wrap.append(btnMinus, input, btnPlus);
+        return { wrap, input };
+      };
+
+      const renderInvoiceRows = () => {
+        el.invItemsList.replaceChildren();
+        el.invItemsCount.textContent = `${invoiceRows.length.toLocaleString('fa-IR')} ردیف`;
+
+        if (!invoiceRows.length) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = 'هنوز کالایی اضافه نشده است. روی «افزودن ردیف کالا» بزنید.';
+          el.invItemsList.appendChild(empty);
+          updateTotals();
+          return;
+        }
+
+        invoiceRows.forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = 'ledger-row';
+
+          const top = document.createElement('div');
+          top.className = 'row-top';
+
+          const badge = document.createElement('span');
+          badge.className = 'row-index';
+          badge.textContent = `ردیف ${(idx + 1).toLocaleString('fa-IR')}`;
+
+          const sub = document.createElement('span');
+          sub.className = 'row-subtotal num';
+          sub.textContent = formatToman(item.q * item.p);
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'icon-btn danger';
+          delBtn.setAttribute('aria-label', 'حذف این ردیف');
+          delBtn.appendChild(cloneTpl('tpl-trash'));
+          delBtn.addEventListener('click', () => {
+            haptic('light');
+            row.classList.add('is-leaving');
+            setTimeout(() => {
+              invoiceRows = invoiceRows.filter(r => r.uid !== item.uid);
+              renderInvoiceRows();
+            }, 140);
+          });
+
+          top.append(badge, sub, delBtn);
+
+          const titleField = document.createElement('div');
+          titleField.className = 'field';
+          const titleLabel = document.createElement('label');
+          const titleId = `inv-t-${item.uid}`;
+          titleLabel.htmlFor = titleId;
+          titleLabel.textContent = 'شرح کالا یا خدمات';
+          const titleInput = document.createElement('input');
+          titleInput.id = titleId;
+          titleInput.className = 'input';
+          titleInput.type = 'text';
+          titleInput.maxLength = 120;
+          titleInput.placeholder = 'مثلاً: قاب پروفیل ۳ سانتی — سایز ۳۰×۴۰';
+          titleInput.value = item.t;
+          titleInput.addEventListener('input', () => {
+            item.t = titleInput.value;
+            checkPayloadBudget();
+          });
+          titleField.append(titleLabel, titleInput);
+
+          const grid = document.createElement('div');
+          grid.className = 'field-grid';
+
+          const qtyField = document.createElement('div');
+          qtyField.className = 'field';
+          const qtyLabel = document.createElement('label');
+          qtyLabel.textContent = 'تعداد';
+          const stepper = buildStepper(item.q, 1, (newQty) => {
+            item.q = newQty;
+            sub.textContent = formatToman(item.q * item.p);
+            updateTotals();
+          });
+          qtyField.append(qtyLabel, stepper.wrap);
+
+          const priceField = document.createElement('div');
+          priceField.className = 'field';
+          const priceLabel = document.createElement('label');
+          const priceId = `inv-p-${item.uid}`;
+          priceLabel.htmlFor = priceId;
+          priceLabel.textContent = 'قیمت واحد (تومان)';
+          const priceInput = document.createElement('input');
+          priceInput.id = priceId;
+          priceInput.className = 'input num';
+          priceInput.type = 'text';
+          priceInput.inputMode = 'numeric';
+          priceInput.placeholder = '0';
+          priceInput.value = item.p ? String(item.p) : '';
+          priceInput.addEventListener('input', () => {
+            item.p = parseIntSafe(priceInput.value, 500000000);
+            sub.textContent = formatToman(item.q * item.p);
+            updateTotals();
+          });
+          priceField.append(priceLabel, priceInput);
+
+          grid.append(qtyField, priceField);
+          row.append(top, titleField, grid);
+          el.invItemsList.appendChild(row);
+        });
+
+        updateTotals();
+      };
+
+      const addInvoiceRow = () => {
+        if (invoiceRows.length >= MAX_ITEMS) {
+          showError(`حداکثر ${MAX_ITEMS} ردیف در هر فاکتور مجاز است.`);
+          return;
+        }
+        showError('');
+        invoiceRows.push({ uid: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, t: '', q: 1, p: 0 });
+        renderInvoiceRows();
+      };
+
+      const renderCatalog = () => {
+        el.catalogContainer.replaceChildren();
+        CATALOG.forEach(prod => {
+          const row = document.createElement('div');
+          row.className = 'catalog-row';
+
+          const info = document.createElement('div');
+          info.className = 'catalog-info';
+
+          const title = document.createElement('div');
+          title.className = 'catalog-title';
+          title.textContent = prod.title;
+
+          const meta = document.createElement('div');
+          meta.className = 'catalog-meta';
+          meta.textContent = prod.meta;
+
+          const price = document.createElement('div');
+          price.className = 'catalog-price num';
+          price.textContent = formatToman(prod.price);
+
+          info.append(title, meta, price);
+
+          const qty = catalogCart.get(prod.id) || 0;
+          let control;
+          if (qty === 0) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'btn-add-sm';
+            btn.appendChild(cloneTpl('tpl-plus'));
+            btn.appendChild(document.createTextNode('افزودن'));
+            btn.addEventListener('click', () => {
+              haptic('light');
+              catalogCart.set(prod.id, 1);
+              renderCatalog();
+            });
+            control = btn;
+          } else {
+            const st = buildStepper(qty, 0, (nextQty) => {
+              if (nextQty <= 0) {
+                catalogCart.delete(prod.id);
+                renderCatalog();
+              } else {
+                catalogCart.set(prod.id, nextQty);
+                updateTotals();
+              }
+            });
+            control = st.wrap;
+          }
+
+          row.append(info, control);
+          el.catalogContainer.appendChild(row);
+        });
+        updateTotals();
+      };
+
+      const renderCustomOrders = () => {
+        el.customOrderList.replaceChildren();
+        if (!customItems.length) {
+          const empty = document.createElement('div');
+          empty.className = 'empty-state';
+          empty.textContent = 'برای محصولات غیرکاتالوگ یا ابعاد سفارشی، از دکمه زیر مورد جدید اضافه کنید.';
+          el.customOrderList.appendChild(empty);
+          updateTotals();
+          return;
+        }
+
+        customItems.forEach((item, idx) => {
+          const row = document.createElement('div');
+          row.className = 'ledger-row';
+
+          const top = document.createElement('div');
+          top.className = 'row-top';
+          const badge = document.createElement('span');
+          badge.className = 'row-index';
+          badge.textContent = `مورد اختصاصی ${(idx + 1).toLocaleString('fa-IR')}`;
+
+          const delBtn = document.createElement('button');
+          delBtn.type = 'button';
+          delBtn.className = 'icon-btn danger';
+          delBtn.setAttribute('aria-label', 'حذف مورد اختصاصی');
+          delBtn.appendChild(cloneTpl('tpl-trash'));
+          delBtn.addEventListener('click', () => {
+            haptic('light');
+            row.classList.add('is-leaving');
+            setTimeout(() => {
+              customItems = customItems.filter(c => c.uid !== item.uid);
+              renderCustomOrders();
+            }, 140);
+          });
+          top.append(badge, delBtn);
+
+          const grid = document.createElement('div');
+          grid.className = 'field-grid';
+
+          const titleField = document.createElement('div');
+          titleField.className = 'field';
+          const titleLabel = document.createElement('label');
+          titleLabel.textContent = 'شرح درخواست';
+          const titleInput = document.createElement('input');
+          titleInput.className = 'input';
+          titleInput.type = 'text';
+          titleInput.maxLength = 120;
+          titleInput.placeholder = 'مدل، ابعاد و رنگ مورد نظر';
+          titleInput.value = item.t;
+          titleInput.addEventListener('input', () => {
+            item.t = titleInput.value;
+            checkPayloadBudget();
+          });
+          titleField.append(titleLabel, titleInput);
+
+          const qtyField = document.createElement('div');
+          qtyField.className = 'field';
+          const qtyLabel = document.createElement('label');
+          qtyLabel.textContent = 'تعداد';
+          const st = buildStepper(item.q, 1, (n) => {
+            item.q = n;
+            updateTotals();
+          });
+          qtyField.append(qtyLabel, st.wrap);
+
+          grid.append(titleField, qtyField);
+          row.append(top, grid);
+          el.customOrderList.appendChild(row);
+        });
+        updateTotals();
+      };
+
+      const addCustomOrder = () => {
+        if (customItems.length >= 15) {
+          showError('حداکثر ۱۵ مورد اختصاصی می‌توانید ثبت کنید.');
+          return;
+        }
+        showError('');
+        customItems.push({ uid: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, t: '', q: 1 });
+        renderCustomOrders();
+      };
+
+      const buildAdminPayload = () => {
+        const items = invoiceRows
+          .map(r => ({ t: r.t.trim(), q: Math.max(1, r.q), p: Math.max(0, r.p) }))
+          .filter(r => r.t.length > 0);
+        return {
+          action: 'issue_invoice',
+          uid: parseIntSafe(el.invUid.value, 999999999999),
+          name: el.invName.value.trim().slice(0, 80) || 'مشتری گرامی',
+          num: el.invNum.value.trim().slice(0, 20),
+          date: todayShamsi,
+          items,
+          disc: parseIntSafe(el.invDisc.value, 500000000),
+          ship: parseIntSafe(el.invShip.value, 500000000),
+          note: el.invNote.value.trim().slice(0, 400)
+        };
+      };
+
+      const buildCustomerPayload = () => {
+        const items = [];
+        CATALOG.forEach(p => {
+          const q = catalogCart.get(p.id) || 0;
+          if (q > 0) items.push({ id: p.id, q });
+        });
+        customItems.forEach(c => {
+          const t = c.t.trim();
+          if (t) items.push({ custom: true, t: t.slice(0, 120), q: Math.max(1, c.q) });
+        });
+        return {
+          action: 'new_order',
+          date: todayShamsi,
+          items,
+          contact: el.custContact.value.trim().slice(0, 100),
+          note: el.custNote.value.trim().slice(0, 400)
+        };
+      };
+
+      const getUtf8Bytes = (str) => new TextEncoder().encode(str).length;
+
+      const checkPayloadBudget = () => {
+        const payload = currentView === 'admin' ? buildAdminPayload() : buildCustomerPayload();
+        const bytes = getUtf8Bytes(JSON.stringify(payload));
+        if (bytes > MAX_BYTES * 0.75) {
+          el.byteWarn.classList.remove('hidden');
+          el.byteWarn.textContent = bytes > MAX_BYTES
+            ? `حجم اطلاعات (${bytes} بایت) از سقف ۴۰۹۶ بایت تلگرام بیشتر شد؛ لطفاً توضیحات را کوتاه‌تر کنید.`
+            : `حجم بسته داده: ${bytes} از ۴۰۹۶ بایت مجاز تلگرام`;
+        } else {
+          el.byteWarn.classList.add('hidden');
+        }
+        return bytes;
+      };
+
+      const updateTotals = () => {
+        if (currentView === 'admin') {
+          const subtotal = invoiceRows.reduce((acc, r) => acc + (r.q * r.p), 0);
+          const disc = parseIntSafe(el.invDisc.value, 500000000);
+          const ship = parseIntSafe(el.invShip.value, 500000000);
+          const payable = Math.max(0, subtotal - disc + ship);
+
+          el.sumSubtotal.textContent = formatToman(subtotal);
+          el.sumDisc.textContent = formatToman(disc);
+          el.sumShip.textContent = formatToman(ship);
+          el.stickyLabel.textContent = 'مبلغ قابل پرداخت';
+          el.stickyAmount.textContent = formatToman(payable);
+          el.primaryBtnText.textContent = 'صدور و ارسال فاکتور';
+        } else {
+          let catalogSum = 0;
+          let count = 0;
+          CATALOG.forEach(p => {
+            const q = catalogCart.get(p.id) || 0;
+            catalogSum += q * p.price;
+            count += q;
+          });
+          const customCount = customItems.filter(c => c.t.trim()).length;
+          count += customItems.reduce((a, c) => a + (c.t.trim() ? c.q : 0), 0);
+
+          el.stickyLabel.textContent = customCount > 0
+            ? `${count.toLocaleString('fa-IR')} عدد (اقلام اختصاصی پس از بررسی قیمت‌گذاری می‌شوند)`
+            : `جمع ${count.toLocaleString('fa-IR')} قلم انتخابی`;
+          el.stickyAmount.textContent = catalogSum > 0 ? formatToman(catalogSum) : (customCount > 0 ? 'نیاز به قیمت‌گذاری' : 'سبد خالی است');
+          el.primaryBtnText.textContent = 'ثبت نهایی سفارش';
+        }
+        checkPayloadBudget();
+      };
+
+      const setView = (view) => {
+        currentView = view;
+        showError('');
+        const isAdmin = view === 'admin';
+        el.adminPanel.classList.toggle('hidden', !isAdmin);
+        el.customerPanel.classList.toggle('hidden', isAdmin);
+        el.roleSwitch.dataset.active = view;
+        el.tabAdmin.setAttribute('aria-selected', String(isAdmin));
+        el.tabCustomer.setAttribute('aria-selected', String(!isAdmin));
+        el.pageTitle.textContent = isAdmin ? 'داشبورد صدور فاکتور' : 'ثبت سفارش آنلاین';
+        el.pageSubtitle.textContent = isAdmin ? 'محاسبه دقیق و ارسال مستقیم به پی‌وی مشتری' : 'انتخاب از کاتالوگ یا ثبت سفارش اختصاصی';
+        updateTotals();
+      };
+
+      const dispatchToTelegram = (payload) => {
+        const jsonStr = JSON.stringify(payload);
+        const byteLen = getUtf8Bytes(jsonStr);
+        if (byteLen > MAX_BYTES) {
+          showError(`حجم پیام (${byteLen} بایت) از سقف ۴۰۹۶ بایت تلگرام بیشتر است. تعداد یا متن توضیحات را کاهش دهید.`);
+          return;
+        }
+        if (!tg || typeof tg.sendData !== 'function') {
+          showError('این فرم فقط زمانی کار می‌کند که از طریق دکمه پایین چتِ بات کمکی در تلگرام باز شود.');
+          return;
+        }
+        el.primaryBtn.disabled = true;
+        haptic('success');
+        try {
+          tg.sendData(jsonStr);
+        } catch (_) {
+          el.primaryBtn.disabled = false;
+          showError('امکان ارسال داده در این حالت وجود ندارد؛ مینی‌اپ را از دکمه کیبورد بات کمکی باز کنید.');
+        }
+      };
+
+      const handlePrimarySubmit = () => {
+        showError('');
+        if (currentView === 'admin') {
+          const payload = buildAdminPayload();
+          setFieldError(el.invUid, el.invUidErr, '');
+          if (!payload.uid || payload.uid <= 0) {
+            setFieldError(el.invUid, el.invUidErr, 'وارد کردن آیدی عددی معتبر مشتری الزامی است.');
+            el.invUid.focus();
+            haptic('error');
+            return;
+          }
+          if (!payload.items.length) {
+            showError('حداقل یک ردیف کالا با شرح مشخص وارد کنید.');
+            return;
+          }
+          dispatchToTelegram(payload);
+        } else {
+          const payload = buildCustomerPayload();
+          setFieldError(el.custContact, el.custContactErr, '');
+          if (!payload.items.length) {
+            showError('سبد سفارش خالی است. حداقل یک محصول از کاتالوگ یا مورد اختصاصی اضافه کنید.');
+            return;
+          }
+          if (payload.contact.length < 4) {
+            setFieldError(el.custContact, el.custContactErr, 'لطفاً نام و شماره تماس معتبر وارد کنید.');
+            el.custContact.focus();
+            haptic('error');
+            return;
+          }
+          dispatchToTelegram(payload);
+        }
+      };
+
+      el.tabAdmin.addEventListener('click', () => { haptic('light'); setView('admin'); });
+      el.tabCustomer.addEventListener('click', () => { haptic('light'); setView('customer'); });
+      document.getElementById('addInvRowBtn').addEventListener('click', () => { haptic('light'); addInvoiceRow(); });
+      document.getElementById('addCustomOrderBtn').addEventListener('click', () => { haptic('light'); addCustomOrder(); });
+      el.invDisc.addEventListener('input', updateTotals);
+      el.invShip.addEventListener('input', updateTotals);
+      el.invNote.addEventListener('input', checkPayloadBudget);
+      el.custNote.addEventListener('input', checkPayloadBudget);
+      el.invUid.addEventListener('input', () => setFieldError(el.invUid, el.invUidErr, ''));
+      el.custContact.addEventListener('input', () => setFieldError(el.custContact, el.custContactErr, ''));
+      el.primaryBtn.addEventListener('click', handlePrimarySubmit);
+
+      if (initialRole === 'admin') {
+        el.roleSwitch.classList.remove('hidden');
+        const preUid = parseIntSafe(params.get('uid'), 999999999999);
+        const preName = (params.get('name') || '').slice(0, 80);
+        if (preUid) el.invUid.value = String(preUid);
+        if (preName) el.invName.value = preName;
+      }
+
+      addInvoiceRow();
+      renderCatalog();
+      renderCustomOrders();
+      setView(initialRole);
+    })();
+  </script>
+</body>
+</html>
